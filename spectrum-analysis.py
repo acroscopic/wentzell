@@ -1,10 +1,14 @@
-"""Spectrum and stability of a Klein-Gordon field with dynamical Wentzell boundary
-conditions in global AdS_{d+1}.
+"""
+Spectrum and Stability of Scalar Fields with Dynamical Wentzell Boundary Conditions in Global AdS
 
-Quantization condition (w here is omega):
-    kappa (w^2 - Lambda) = -A/B
-        = -Gamma(-nu)/Gamma(nu) * Gamma(s - w/2) Gamma(s + w/2) / [Gamma(t - w/2) Gamma(t + w/2)]
-    nu = sqrt(1 + 4 M^2)/2,   s = (2 ell + d + 2 nu)/4,   t = (2 ell + d - 2 nu)/4,
+Quantization condition (w is used instead of omega):
+
+    kappa (w^2 - Lambda) = -A/B -- A, B are functions of w, M, ell, nu, and d
+    
+    -A/B  = -Gamma(-nu)/Gamma(nu) * Gamma(s - w/2) Gamma(s + w/2) / [Gamma(t - w/2) Gamma(t + w/2)]
+    
+    nu = sqrt(1 + 4 M^2)/2,   s = (2 ell + d + 2 nu)/4,   t = (2 ell + d - 2 nu)/4
+    
     Lambda = ell (ell + d - 2) + mb2 + xi_b (d - 1)(d - 2).
 
 The code uses the pole-free form D(w) = kappa (w^2 - Lambda) b(w) + a(w) = 0 with the entire
@@ -12,18 +16,19 @@ functions a = Gamma(-nu)/Gamma(nu) / [Gamma(t - w/2) Gamma(t + w/2)] and
 b = 1 / [Gamma(s - w/2) Gamma(s + w/2)], so that A/B = a/b. D is linear in kappa, so every
 complex w is a mode of exactly one coupling, kappa(w) = -a / [(w^2 - Lambda) b].
 
-Search ranges and limits:
+Search ranges:
   - real modes: 0 < w < 14, from sign changes of D on a grid of 6000 points, from every dip of
     |D| that hides a close pair or a double root, and from w = sqrt(Lambda) when a vanishes there;
-  - growing modes: the box 0 < Re w <= 3, 0 < Im w <= 8, from the zero contour of Im kappa(w);
-    the box is enlarged until no branch runs into its top or right edge (see locus);
-  - neither search proves completeness: modes outside these ranges, or closer together than
-    the grids resolve, can be missed;
-  - the sector is ell = 0 unless a sweep says otherwise;
-  - 0 < nu < 1 is required, that is -1/4 < M^2 < 3/4; other masses stop with an error.
+  - growing modes: the box 0 < Re w <= 3, 0 < Im w <= 8, from the zero contour of Im kappa(w) --
+    the box is enlarged until no branch runs into its top or right edge (see locus)
+  - ell = 0 is used unless otherwise specified;
+  - 0 < nu < 1 is required, i.e. -1/4 < M^2 < 3/4 - other masses will throw errors.
+  - Note: modes outside these ranges, or closer together than the grids resolve, can be missed;
 
-Edit PAR below and run:  python spectrum_analysis_v2.py
-Figures go to generated_graphs/ and tables of numbers to generated_data/, next to this file.
+In cmd: python spectrum_analysis_v2.py
+Edit PAR for another desired parameter set 
+Figures are placed in generated_graphs/
+Tables are placed in generated_data/
 """
 import os
 
@@ -33,7 +38,7 @@ from contourpy import contour_generator
 from scipy.optimize import brentq
 from scipy.special import gamma, hyp2f1, rgamma
 
-# ------------------------------------------------------------------ parameters
+# ~~~ parameters ~~~
 
 PAR = dict(d=3, ell=0, kappa=-1.0, mb2=1.0, xi_b=0.0, M2=0.25)
 
@@ -42,25 +47,27 @@ OUT = os.path.join(HERE, "generated_graphs")
 DATA = os.path.join(HERE, "generated_data")
 
 KAPPAS = (-2.5, 2.5)  # kappa range of the sweeps
-# Bulk masses for the stability diagram, across -1/4 < M^2 < 3/4: dense near both ends and
-# where the pair opens; the end points stay 0.0004 inside the range.
+# Bulk masses for the stability diagram, across -1/4 < M^2 < 3/4
+# The masses are dense near both ends and where the pair opens
 M2_GRID = np.r_[np.linspace(0.02, 0.5, 15)[:-1] ** 2 - 0.25,
                 np.linspace(0, 0.15, 150)[1:],
                 np.linspace(0.15, 0.7, 90)[1:],
                 0.75 - np.linspace(np.sqrt(0.05), 0.02, 10)[1:] ** 2]
-FINE_BOX = (3.0, 8.0)  # Re w and Im w covered by the fine grid of locus
+FINE_BOX = (3.0, 8.0)  # Re w and Im w covered by the fine grid of locus points
 
-# Okabe-Ito colors (color-blind safe); series also differ by line style or marker
+# Okabe-Ito colors (color-blind safe)
 BLUE, RED, GREEN, PINK, GOLD = "#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00"
+# Also differentiating by line style or marker for better accessibility
 COLORS, LINES, DOTS = [BLUE, RED, GREEN, PINK], ["-", "--", "-.", ":"], "osD^"
+
 W1 = (5.5, 3.6)  # one panel at 0.85 textwidth, so text prints at true size
 plt.rcParams.update({"font.size": 11, "savefig.dpi": 300})
 
 def derived(par):
-    """nu, s, t and Lambda for a parameter dict."""
+    """ nu, s, t and Lambda for a parameter dict """
     d, ell, M2 = par["d"], par["ell"], par["M2"]
     if not -0.25 < M2 < 0.75:
-        raise ValueError(f"M^2 = {M2} is outside (-1/4, 3/4), so nu is outside (0, 1)")
+        raise ValueError(f"M^2 = {M2} is outside (-1/4, 3/4) and nu is outside (0, 1)")
     nu = np.sqrt(1 + 4 * M2) / 2
     s = (2 * ell + d + 2 * nu) / 4
     t = (2 * ell + d - 2 * nu) / 4
@@ -68,34 +75,34 @@ def derived(par):
     return nu, s, t, lam
 
 
-# ------------------------------------------------------- quantization condition
+# ~~~ quantization condition ~~~
 
 def ab(w, par):
-    """The entire functions a(w), b(w) with A/B = a/b."""
+    """ The entire functions a(w), b(w) with A/B = a/b """
     nu, s, t, _ = derived(par)
     a = gamma(-nu) / gamma(nu) * rgamma(t - w / 2) * rgamma(t + w / 2)
     b = rgamma(s - w / 2) * rgamma(s + w / 2)
     return a, b
 
 def residual(w, par, kappa):
-    """D(w): pole-free, and zero exactly at the modes."""
+    """ D(w): pole-free form with zero exactly at the modes """
     a, b = ab(w, par)
     return kappa * (w * w - derived(par)[3]) * b + a
 
 def kappa_of(w, par):
-    """The coupling for which w is a mode."""
+    """ The coupling for which w is a mode """
     a, b = ab(w, par)
     return -a / ((w * w - derived(par)[3]) * b)
 
 def slope(f, x, h=1e-6):
-    """Central difference f'(x)."""
+    """ Central difference f'(x) """
     return (f(x + h) - f(x - h)) / (2 * h)
 
 
-# ---------------------------------------------------------------- root finding
+# ~~~ root finding ~~~
 
 def real_roots(par, kappa=None, wmax=14.0, n=6000, mult=False):
-    """Positive real modes below wmax, sorted, each once; mult=True adds multiplicities (1 or 2)."""
+    """ Positive real modes below wmax, sorted, each once, and adds (1 or 2) multiplicities """
     kappa = par["kappa"] if kappa is None else kappa
     def f(x):
         return residual(x, par, kappa).real
@@ -124,7 +131,7 @@ def real_roots(par, kappa=None, wmax=14.0, n=6000, mult=False):
     return (roots, mults) if mult else roots
 
 def split_dip(par, kappa, lo, hi):
-    """Roots inside a dip of |D| on (lo, hi): two close simple roots, one double root, or none."""
+    """ Roots inside a dip of |D| on (lo, hi): two close simple roots, one double root, or none """
     def f(x):
         return residual(x, par, kappa).real
     def df(x):
@@ -141,10 +148,11 @@ def split_dip(par, kappa, lo, hi):
     return [(x, 2)] if abs(f(x)) < 1e-10 * size else []
 
 def sqrt_lambda_kappa(par):
-    """If w = sqrt(Lambda) is a mode for every kappa, the kappa at which it is double, else None.
+    """ If w = sqrt(Lambda) is a mode for every kappa, the kappa at which it is double, else None
 
-    There D = a, which vanishes at the poles of Gamma(t - w/2) (t + w/2 > 0 always).
-    Example: M^2 = 0, d = 3, ell = 0 gives w = 1 and kappa = -pi/4.
+    There D = a, which vanishes at the poles of Gamma(t - w/2) (t + w/2 > 0 always)
+    
+    Example: M^2 = 0, d = 3, ell = 0 gives w = 1 and kappa = -pi/4. 
     """
     _, _, t, lam = derived(par)
     if lam <= 0:  # sqrt(Lambda) = 0 is outside the search range
@@ -157,16 +165,16 @@ def sqrt_lambda_kappa(par):
     return -da / (2 * r * ab(r, par)[1])  # where dD/dw = 2 kappa w b + a' vanishes
 
 
-# --------------------------------------------------------- instability windows
+# ~~~ instability windows ~~~
 
 def locus(par, n=500, max_side=200.0):
-    """Growing modes for every real kappa, as branches (w, kappa) with Im w > 0.
+    """ Growing modes for every real kappa, as branches (w, kappa) with Im w > 0
 
-    Branch 0 is the imaginary axis; the others are the off-axis curves where Im kappa(w) = 0,
+    Branch 0 is the imaginary axis and the others are the off-axis curves where Im kappa(w) = 0,
     found on a grid with n points per side over FINE_BOX and n/2 more beyond it. The box starts
     at FINE_BOX, raised to twice the Im w of kappa_min, where two imaginary modes meet and leave
     the axis. A side is then doubled while an off-axis branch runs into it, so every branch
-    returned ends on an axis. This is the slow step, so main computes it once per mass.
+    returned ends on an axis. This is very slow, so it's computing in main only once per mass.
     """
     def grid(fine_end, end, points):
         g = np.linspace(1e-3, fine_end, points)
@@ -192,12 +200,12 @@ def locus(par, n=500, max_side=200.0):
                              f"at M^2 = {par['M2']:g}")
 
 def kappa_c(par):
-    """Coupling at which a mode passes through w = 0 (needs Lambda != 0)."""
+    """ Coupling at which a mode passes through w = 0 (needs Lambda != 0) """
     nu, s, t, lam = derived(par)
     return gamma(-nu) / gamma(nu) * (gamma(s) / gamma(t)) ** 2 / lam
 
 def kappa_min(par, im_max=8.0, n=4000):
-    """Most negative coupling with an imaginary mode, and its Im w (the range doubles as needed)."""
+    """ Most negative coupling with an imaginary mode, and its Im w (the range doubles as needed) """
     def k_im(v):
         return kappa_of(1j * v, par).real
     while True:
@@ -214,12 +222,12 @@ def kappa_min(par, im_max=8.0, n=4000):
     return k_im(v), v
 
 def pole_cut(par):
-    """|kappa| above which a point counts as a pole: 1000 times the factor Gamma(-nu)/Gamma(nu)."""
+    """ |kappa| above which a point counts as a pole: 1000 times the factor Gamma(-nu)/Gamma(nu) """
     nu = derived(par)[0]
     return 1e3 * abs(gamma(-nu) / gamma(nu))
 
 def collisions(par, branches):
-    """Krein collisions [(kappa_s, w_s)]: dkappa/dw = 0 on the real axis near a branch end."""
+    """ Krein collisions [(kappa_s, w_s)]: dkappa/dw = 0 on the real axis near a branch end """
     def k_re(x):
         return kappa_of(x, par).real
     out = []
@@ -231,12 +239,12 @@ def collisions(par, branches):
     return out
 
 def pair_range(par, branches):
-    """Couplings spanned by the off-axis branches (the complex pair); NaNs if there are none."""
+    """ Couplings spanned by the off-axis branches (the complex pair) - NaNs if there are none """
     ks = np.concatenate([np.empty(0)] + [k[np.abs(k) < pole_cut(par)] for _, k in branches[1:]])
     return (ks.min(), ks.max()) if ks.size else (np.nan, np.nan)
 
 def unstable_intervals(par, branches, tol=2e-3):
-    """Couplings with a growing mode, as a sorted list of disjoint open intervals (lo, hi).
+    """ Couplings with a growing mode, as a sorted list of disjoint open intervals (lo, hi).
 
     Imaginary modes are taken to fill (kappa_min, 0), as in the original code; the complex pair
     fills pair_range. The grid ends of that range are moved onto the computed kappa_s or
@@ -261,20 +269,20 @@ def unstable_intervals(par, branches, tol=2e-3):
     return merged
 
 
-# ----------------------------------------------------------------- data tables
+# ~~~ data tables ~~~
 
 def first(values, n):
-    """The first n entries, padded with NaN."""
+    """ The first n entries, with NaNs on the edge """
     values = np.asarray(values, dtype=float)[:n]
     return np.r_[values, np.full(n - len(values), np.nan)]
 
 def as_table(names, rows, ints=()):
-    """Rows of numbers as a dict of named columns; the columns in ints become integers."""
+    """ Rows of numbers as a dict of named columns; the columns in ints become integers """
     rows = np.array(rows, dtype=float)
     return {c: rows[:, i].astype(int) if c in ints else rows[:, i] for i, c in enumerate(names)}
 
 def roots_vs_kappa(par, kappas, n=5):
-    """The first n real modes at each kappa, and how many of them are double."""
+    """ the first n real modes at each kappa, and how many of them are double """
     rows = []
     for k in kappas:
         r, m = real_roots(par, kappa=k, mult=True)
@@ -283,7 +291,7 @@ def roots_vs_kappa(par, kappas, n=5):
                     ints=["n_double"])
 
 def thresholds_vs_ell(par, ells, n=3):
-    """Lambda, kappa_c, kappa_min and the first real modes for each angular momentum ell."""
+    """ Lambda, kappa_c, kappa_min and the first real modes for each ell """
     rows = []
     for ell in ells:
         q = {**par, "ell": ell}
@@ -293,7 +301,7 @@ def thresholds_vs_ell(par, ells, n=3):
     return as_table(names, rows, ints=["ell"])
 
 def stability_table(par, m2_values):
-    """Thresholds and unstable intervals against the bulk mass (needs contourpy)."""
+    """ Thresholds and unstable intervals against the bulk mass (needs contourpy) """
     rows = []
     for m2 in m2_values:
         q = {**par, "M2": m2}
@@ -308,7 +316,7 @@ def stability_table(par, m2_values):
     return as_table(names, rows, ints=["n_intervals"])
 
 def save_dat(name, table, notes):
-    """Write a dict of equal-length columns as an aligned text table with a '#' header."""
+    """ Write a dict of equal-length columns as an aligned text table with a '#' header """
     os.makedirs(DATA, exist_ok=True)
     fmt = ["%15d" if np.issubdtype(col.dtype, np.integer) else "%15.8f" for col in table.values()]
     header_row = " ".join(f"{c:>15s}" for c in table)[2:]  # savetxt prefixes '# '
@@ -317,7 +325,7 @@ def save_dat(name, table, notes):
     print(f"  saved {name}.dat")
 
 def describe(par, skip=()):
-    """One header line listing the parameters, leaving out the ones a table varies."""
+    """ One header line listing the parameters, leaving out the ones a table varies """
     return "parameters: " + ", ".join(f"{k} = {v:g}" for k, v in par.items() if k not in skip)
 
 def write_tables(massless, massive, stab):
@@ -338,7 +346,7 @@ def write_tables(massless, massive, stab):
         "lowest Krein collision.  n_intervals: number of separate unstable kappa intervals."])
 
 
-# --------------------------------------------------------------------- figures
+# ~~~ figures ~~~
 
 def save(fig, name):
     os.makedirs(OUT, exist_ok=True)
@@ -350,12 +358,11 @@ def legend_below(ax, ncol, **kw):
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.21), ncol=ncol, frameon=False, **kw)
 
 def tint(hex_color, a):
-    """Opaque mix of a color with white (a = 1 is the color itself), so fills never blend."""
     rgb = np.array([int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]) / 255
     return tuple(1 - a * (1 - rgb))
 
 def plot_intersections(par, name, wmax=8.5):
-    """Both sides of the condition against w; the modes are the crossings."""
+    """ Both sides of the condition against w; the modes are the crossings """
     kappa, lam = par["kappa"], derived(par)[3]
     roots = real_roots(par, wmax=wmax)
     x = kappa * (roots ** 2 - lam)
@@ -390,7 +397,7 @@ def plot_intersections(par, name, wmax=8.5):
     save(fig, name)
 
 def spectrum_curves(ax, par, wmax=13, color=BLUE, lw=2, only=None):
-    """Real modes against kappa, as the zero contour of the normalized residual.
+    """ Real modes against kappa, as the zero contour of the normalized residual.
 
     With only = [(lo, hi), ...], draw just the parts whose kappa lies in those intervals.
     """
@@ -409,7 +416,7 @@ def spectrum_curves(ax, par, wmax=13, color=BLUE, lw=2, only=None):
            xlabel=r"Wentzell coupling $\kappa$", ylabel=r"real frequency $\omega_n$")
 
 def plot_spectrum_vs_kappa(cases, name):
-    """Massless and massive real spectra side by side; orange inside the unstable intervals."""
+    """ Massless and massive real spectra side by side; orange inside the unstable intervals """
     fig, axes = plt.subplots(1, 2, figsize=(W1[0], 3.5), sharey=True)
     for ax, (par, branches), tag in zip(axes, cases, "ab"):
         spans, ks = unstable_intervals(par, branches), collisions(par, branches)
@@ -440,7 +447,7 @@ def plot_spectrum_vs_kappa(cases, name):
     save(fig, name)
 
 def plot_root_sweep(ax, par, field, values):
-    """n-th mode against n for several values of one parameter."""
+    """ n-th mode against n for several values of one parameter """
     for c, ls, m, v in zip(COLORS, LINES, DOTS, values):
         r = real_roots({**par, field: v})
         ax.plot(np.arange(1, len(r) + 1), r, ls, marker=m, ms=5, color=c, label=f"${v:g}$")
@@ -448,7 +455,7 @@ def plot_root_sweep(ax, par, field, values):
     ax.xaxis.set_major_locator(plt.MaxNLocator(integer=True))
 
 def plot_sweeps(massless, massive):
-    """Boundary-parameter sweeps (massless), and bulk-mass and ell sweeps (massive)."""
+    """ Boundary-parameter sweeps (massless), and bulk-mass and ell sweeps (massive) """
     fig, (left, right) = plt.subplots(1, 2, figsize=(W1[0], 3.2), sharey=True)
     plot_root_sweep(left, massless, "mb2", [0, 0.5, 1, 2])
     plot_root_sweep(right, massless, "xi_b", [-0.5, 0, 0.5, 1])
@@ -465,7 +472,7 @@ def plot_sweeps(massless, massive):
         save(fig, name)
 
 def plot_growth_rate(cases, name):
-    """Im w of every growing branch against kappa."""
+    """ Im w of every growing branch against kappa """
     fig, ax = plt.subplots(figsize=W1)
     for (par, branches), c, ls in zip(cases, [BLUE, RED], ["-", "--"]):
         for i, (w, k) in enumerate(branches):
@@ -476,7 +483,7 @@ def plot_growth_rate(cases, name):
     save(fig, name)
 
 def plot_complex_plane(cases, name, kmin=-2.0):
-    """Growing modes in the complex w plane, colored by kappa (viridis also reads in grayscale)."""
+    """ Growing modes in the complex w plane, colored by kappa (viridis also reads in grayscale) """
     fig, axes = plt.subplots(1, 2, figsize=W1, sharey=True)
     dot = dict(ms=7, mfc="white", mec="black", zorder=5, clip_on=False)
     for ax, (par, branches), tag in zip(axes, cases, "ab"):
@@ -502,7 +509,7 @@ def plot_complex_plane(cases, name, kmin=-2.0):
     save(fig, name)
 
 def stability_diagram(stab, name="10_stability_diagram"):
-    """Stable and unstable couplings against the bulk mass. The left edge is the BF bound."""
+    """ Stable and unstable couplings against the bulk mass. The left edge is the BF bound """
     m2, km, lo, hi = stab["M2"], stab["kappa_min"], stab["pair_lo"], stab["pair_hi"]
     i0 = np.flatnonzero(np.isfinite(lo))[0]
     # the pair opens at M^2 = 0, kappa = -pi/4, where the massless w = 1 root is double
@@ -531,7 +538,7 @@ def stability_diagram(stab, name="10_stability_diagram"):
     save(fig, name)
 
 def bifurcation_diagram(par, branches, name="11_bifurcation_diagram"):
-    """Re w and Im w of the modes against kappa; the Krein collision is the fold at kappa_s."""
+    """ Re w and Im w of the modes against kappa; the Krein collision is the fold at kappa_s """
     fig, (top, bot) = plt.subplots(2, 1, figsize=(W1[0], 4.8), sharex=True,
                                    gridspec_kw={"height_ratios": [3, 2], "hspace": 0.1})
     spectrum_curves(top, par, wmax=3.2)
@@ -555,7 +562,7 @@ def bifurcation_diagram(par, branches, name="11_bifurcation_diagram"):
     save(fig, name)
 
 def mode_profiles(par, name="12_mode_profiles", n=3):
-    """Normalized radial profiles of the first real modes; dots are the boundary values F."""
+    """ Normalized radial profiles of the first real modes; dots are the boundary values F """
     nu, s, _, _ = derived(par)
     d, ell = par["d"], par["ell"]
     r = np.linspace(0, np.pi / 2, 600)[:-1]
@@ -574,10 +581,10 @@ def mode_profiles(par, name="12_mode_profiles", n=3):
     save(fig, name)
 
 
-# ------------------------------------------------------------------------ main
+# ~~~ main ~~~
 
 def report(par, branches):
-    """Print the numbers quoted in the paper."""
+    """ Print the numbers from the base parameter set """
     roots, mults = real_roots(par, mult=True)
     km, ym = kappa_min(par)
     listed = [f"{r:.6f}" + (" (x2)" if m == 2 else "") for r, m in zip(roots[:5], mults[:5])]
